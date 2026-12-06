@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rantai Kata 3D — Sambung Kata di Papan Kubus Huruf</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1d2440;
+    font-family: Georgia, 'Times New Roman', serif; color: #fff6e3; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { position: absolute; background: rgba(24, 18, 38, 0.78); border: 1px solid rgba(255, 214, 130, 0.45);
+    border-radius: 14px; padding: 12px 16px; backdrop-filter: blur(4px); box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+  #hud-top { top: 14px; left: 14px; min-width: 230px; }
+  #hud-top h1 { font-size: 25px; letter-spacing: 1px; color: #ffd166; }
+  #hud-top .sub { font-size: 14px; color: #cfd8ff; margin-top: 2px; }
+  #hud-score { top: 14px; right: 14px; text-align: right; min-width: 240px; }
+  #score { font-size: 36px; font-weight: 900; color: #ffe9a3; line-height: 1; }
+  #target { font-size: 14px; color: #cfd8ff; margin-top: 3px; }
+  #timer-wrap { height: 12px; background: rgba(255,255,255,.16); border-radius: 7px; margin-top: 9px; overflow: hidden; }
+  #timer-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #7be495, #ffd166); border-radius: 7px; }
+  #timer-text { font-size: 15px; margin-top: 4px; color: #fff6e3; }
+  #hud-chain { top: 14px; left: 50%; transform: translateX(-50%); text-align: center; padding: 10px 22px; }
+  #chain-label { font-size: 13px; letter-spacing: 2px; color: #cfd8ff; text-transform: uppercase; }
+  #chain-letter { font-size: 40px; font-weight: 900; color: #7be495; line-height: 1.05; }
+  #bonus-line { font-size: 15px; color: #ffd166; margin-top: 2px; }
+  #forbidden-line { font-size: 15px; color: #ff9d8a; margin-top: 1px; }
+  #hud-words { right: 14px; top: 168px; width: 218px; max-height: 300px; overflow: hidden; }
+  #hud-words h2, #hud-help h2 { font-size: 14px; letter-spacing: 2px; color: #ffd166; text-transform: uppercase; margin-bottom: 7px; }
+  #found-list { font-size: 16px; line-height: 1.45; color: #fff6e3; }
+  #found-list .pts { color: #7be495; font-size: 13px; }
+  #combo-line { margin-top: 8px; font-size: 16px; color: #ffb35c; font-weight: 700; }
+  #hud-help { left: 14px; top: 128px; width: 248px; font-size: 14.5px; line-height: 1.5; color: #e8ecff; }
+  #hud-help b { color: #ffd166; }
+  #ribbon { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); text-align: center;
+    min-width: 420px; padding: 10px 26px 12px; }
+  #current-word { font-size: 44px; font-weight: 900; letter-spacing: 6px; min-height: 52px; color: #fff6e3; }
+  #current-word.valid { color: #7be495; }
+  #current-word.prefix { color: #ffd166; }
+  #current-word.invalid { color: #ff9d8a; }
+  #message { font-size: 16px; color: #cfd8ff; min-height: 22px; margin-top: 2px; }
+  #controls { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: flex; gap: 10px; }
+  button { font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    color: #3a2408; background: linear-gradient(180deg, #ffe9a3, #f5b921);
+    border: 1px solid #b97e10; border-radius: 11px; padding: 10px 18px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  button:hover { filter: brightness(1.07); }
+  button.ghost { background: rgba(24,18,38,.82); color: #ffe9a3; border-color: rgba(255,214,130,.55); }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(12, 10, 26, 0.55); z-index: 5; }
+  .card { width: 760px; max-width: 94vw; max-height: 94vh; overflow: auto; text-align: center;
+    background: rgba(26, 20, 44, 0.94); border: 2px solid rgba(255,214,130,.6); border-radius: 22px;
+    padding: 30px 42px 34px; box-shadow: 0 24px 70px rgba(0,0,0,.6); }
+  .card h1 { font-size: 58px; letter-spacing: 2px; color: #ffd166; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .card h2 { font-size: 34px; color: #ffd166; }
+  .tagline { font-size: 19px; color: #cfd8ff; margin: 6px 0 16px; line-height: 1.45; }
+  .twist { font-size: 18px; line-height: 1.55; background: rgba(255,209,102,.13);
+    border: 1px dashed rgba(255,209,102,.65); border-radius: 14px; padding: 13px 18px; margin-bottom: 16px; }
+  .twist b { color: #7be495; }
+  .howto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; text-align: left;
+    font-size: 16px; line-height: 1.5; color: #e8ecff; margin-bottom: 20px; }
+  .howto b { color: #ffd166; }
+  .mode-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 14px; }
+  .mode-btn { flex: 1; padding: 14px 10px; font-size: 18px; }
+  .mode-btn small { display: block; font-size: 13px; font-weight: 400; margin-top: 4px; color: #5a3d10; }
+  #level-row { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .level-chip { width: 46px; height: 42px; padding: 0; font-size: 16px; border-radius: 10px; }
+  .level-chip.locked { opacity: .38; }
+  .level-label { font-size: 14px; color: #cfd8ff; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 7px; }
+  #end-stars { font-size: 46px; color: #ffd166; letter-spacing: 8px; margin: 6px 0; }
+  #end-stats { font-size: 18px; line-height: 1.65; color: #e8ecff; margin-bottom: 14px; }
+  #end-words { font-size: 16px; line-height: 1.6; color: #fff6e3; margin-bottom: 20px; }
+  .hidden { display: none !important; }
+  .popup { position: absolute; font-size: 30px; font-weight: 900; color: #7be495;
+    text-shadow: 0 2px 8px rgba(0,0,0,.7); pointer-events: none; z-index: 4;
+    transform: translate(-50%, -50%); transition: all 1s ease-out; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="hud-top">
+  <h1>RANTAI KATA 3D</h1>
+  <div class="sub" id="mode-line">Kampanye</div>
+</div>
+
+<div class="panel" id="hud-chain">
+  <div id="chain-label">Kata berikutnya diawali</div>
+  <div id="chain-letter">BEBAS</div>
+  <div id="bonus-line"></div>
+  <div id="forbidden-line"></div>
+</div>
+
+<div class="panel" id="hud-score">
+  <div id="score">0</div>
+  <div id="target">Target 120</div>
+  <div id="timer-wrap"><div id="timer-bar"></div></div>
+  <div id="timer-text">90 detik</div>
+</div>
+
+<div class="panel" id="hud-help">
+  <h2>Cara Main</h2>
+  Seret / klik kubus huruf yang <b>bersebelahan</b> (termasuk diagonal), atau
+  <b>ketik</b> hurufnya. Lepas / tekan <b>Enter</b> untuk mengajukan kata.<br>
+  Kata berikutnya <b>wajib diawali huruf terakhir</b> kata sebelumnya.
+  Ubin <b>emas x2</b>, kata bonus <b>+150 &amp; +5 detik</b>, kombo menaikkan skor.
+</div>
+
+<div class="panel" id="hud-words">
+  <h2>Kata Terkumpul</h2>
+  <div id="found-list">Belum ada kata.</div>
+  <div id="combo-line"></div>
+</div>
+
+<div class="panel" id="ribbon">
+  <div id="current-word">—</div>
+  <div id="message">Pilih huruf pertama di papan.</div>
+</div>
+
+<div id="controls">
+  <button id="btn-hint" class="ghost">Petunjuk (H)</button>
+  <button id="btn-shuffle" class="ghost">Acak Papan (-5 dtk)</button>
+  <button id="btn-clear" class="ghost">Bersihkan (Esc)</button>
+  <button id="btn-sound" class="ghost">Suara: Nyala</button>
+  <button id="btn-menu" class="ghost">Menu</button>
+</div>
+
+<div class="overlay" id="title-overlay">
+  <div class="card">
+    <h1>RANTAI KATA 3D</h1>
+    <div class="tagline">Sambung kata di papan kubus huruf tiga dimensi.<br>
+      Cepat, tepat, dan jangan putus rantainya!</div>
+    <div class="twist">Putarannya: setiap kata baru <b>wajib diawali huruf terakhir kata sebelumnya</b> —
+      seperti sambung kata, tapi di papan 6x6 yang runtuh dan terisi lagi.
+      Kata panjang, ubin emas <b>x2</b>, dan kombo beruntun melipatgandakan skor.</div>
+    <div class="howto">
+      <div><b>Seret / klik</b> kubus bersebelahan (termasuk diagonal), atau <b>ketik</b> hurufnya.</div>
+      <div><b>Enter</b> mengajukan kata, <b>Backspace</b> mundur satu huruf, <b>Esc</b> membersihkan.</div>
+      <div><b>Kata bonus</b> di atas papan: +150 poin dan +5 detik bila ketemu.</div>
+      <div><b>Huruf terlarang</b> (merah): kata tetap sah, tapi kombo putus dan -30 poin.</div>
+      <div><b>Petunjuk (H)</b> menyorot satu kata sah. <b>Acak</b> mengocok papan, -5 detik.</div>
+      <div>Papan selalu dijamin punya kata berawalan huruf rantai — rantai tak pernah macet.</div>
+    </div>
+    <div class="mode-row">
+      <button class="mode-btn" id="mode-kampanye">Kampanye<small>12 level, kejar target skor</small></button>
+      <button class="mode-btn" id="mode-kilat">Kilat 60<small>60 detik, skor tertinggi</small></button>
+      <button class="mode-btn" id="mode-terlarang">Huruf Terlarang<small>90 detik, skor x1,5</small></button>
+    </div>
+    <div class="level-label">Level Kampanye</div>
+    <div id="level-row"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end-overlay">
+  <div class="card">
+    <h2 id="end-title">Level Selesai!</h2>
+    <div id="end-stars">★★★</div>
+    <div id="end-stats"></div>
+    <div id="end-words"></div>
+    <div class="mode-row">
+      <button class="mode-btn" id="btn-again">Main Lagi</button>
+      <button class="mode-btn hidden" id="btn-next">Level Berikutnya</button>
+      <button class="mode-btn" id="btn-end-menu">Menu Utama</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
